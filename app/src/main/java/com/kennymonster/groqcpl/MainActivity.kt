@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         setContentView(web)
         server = LocalApiServer()
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-        web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl("http://127.0.0.1:10000/")
     }
 
     override fun onDestroy() {
@@ -90,6 +90,13 @@ class MainActivity : Activity() {
 
     private inner class LocalApiServer : NanoHTTPD("127.0.0.1", 10000) {
         override fun serve(session: IHTTPSession): Response {
+            // The Android app is only the shell. The chat UI is served as a localhost website.
+            if (session.method == Method.GET && (session.uri == "/" || session.uri == "/index.html")) {
+                val html = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply {
+                    addHeader("Cache-Control", "no-store")
+                }
+            }
             if (session.method == Method.OPTIONS) {
                 return newFixedLengthResponse(Response.Status.OK, "text/plain", "").apply { addCorsHeaders(this) }
             }
