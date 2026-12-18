@@ -17,7 +17,7 @@ footer{padding:12px;display:flex;gap:8px;background:#191f2c}textarea{flex:1;resi
 .small{font-size:12px;color:#aab4c5}
 </style></head>
 <body>
-<header><div><h1>Groq.cpl</h1><div class="small">AI chat · local API :10000</div></div><button onclick="toggleSettings()">Settings</button></header>
+<header><div><h1>Groq.cpl</h1><div class="small">AI chat · local API :10000</div><div class="small" id="connectionStatus">Checking AI Cloud connection…</div></div><button onclick="toggleSettings()">Settings</button></header>
 <section id="settings">
   <label>AI Cloud base URL (must expose an OpenAI-compatible /chat/completions route)</label>
   <input id="endpoint" placeholder="https://your-ai-cloud.example/api">
@@ -31,11 +31,21 @@ footer{padding:12px;display:flex;gap:8px;background:#191f2c}textarea{flex:1;resi
 const chat=document.getElementById('chat');
 const historyKey='groqcpl-history';
 function add(role,text){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight}
+function refreshConnectionStatus(){
+  try{
+    const status=JSON.parse(GroqCpl.getConnectionStatus());
+    const label=document.getElementById('connectionStatus');
+    label.textContent=status.message;
+    label.style.color=status.hookedUp?'#86efac':'#aab4c5';
+  }catch(_){
+    document.getElementById('connectionStatus').textContent='AI Cloud not connected';
+  }
+}
 function toggleSettings(){const s=document.getElementById('settings');s.style.display=s.style.display==='flex'?'none':'flex'}
 function saveSettings(){GroqCpl.saveConfig(document.getElementById('endpoint').value,document.getElementById('key').value,document.getElementById('model').value);document.getElementById('saveStatus').textContent='Saved on this device.'}
 function send(){const box=document.getElementById('prompt'),text=box.value.trim();if(!text)return;box.value='';add('user',text);const id=String(Date.now())+Math.random().toString(16).slice(2);add('ai','Thinking…');window.pendingId=id;GroqCpl.chat(id,text);const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.push({role:'user',content:text});localStorage.setItem(historyKey,JSON.stringify(h))}
 window.receiveReply=(id,reply)=>{if(id!==window.pendingId)return;const nodes=chat.querySelectorAll('.msg.ai');const last=nodes[nodes.length-1];if(last)last.textContent=reply;const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.push({role:'assistant',content:reply});localStorage.setItem(historyKey,JSON.stringify(h))};
 (function restore(){try{const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.forEach(m=>add(m.role==='assistant'?'ai':'user',m.content))}catch(_){}})();
 document.getElementById('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-const cfg=JSON.parse(GroqCpl.getConfig());document.getElementById('endpoint').value=cfg.endpoint;document.getElementById('model').value=cfg.model;
+const cfg=JSON.parse(GroqCpl.getConfig());document.getElementById('endpoint').value=cfg.endpoint;document.getElementById('model').value=cfg.model;refreshConnectionStatus();setInterval(refreshConnectionStatus,4000);
 </script></body></html>
