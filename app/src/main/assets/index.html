@@ -25,9 +25,8 @@ const command=document.getElementById('command');
 function print(text,kind='result'){const row=document.createElement('div');row.className='line '+kind;row.textContent=text;output.appendChild(row);output.parentElement.scrollTop=output.parentElement.scrollHeight}
 async function refresh(){
   try{
-    const response=await fetch('http://127.0.0.1:8766/status');
-    const s=await response.json();
-    const connected=s.active&&s.mode==='Groq.cpl'&&s.groqCplConnected;
+    const s=JSON.parse(GroqCpl.getConnectionStatus());
+    const connected=s.hookedUp;
     document.getElementById('status').textContent=connected?'● Hooked up to AI Cloud · private browser available':'○ Not hooked up to AI Cloud · select Groq.cpl mode in AI Cloud';
     document.getElementById('status').style.color=connected?'#86efac':'#fbbf24';
   }catch(_){document.getElementById('status').textContent='○ AI Cloud is not running';}
