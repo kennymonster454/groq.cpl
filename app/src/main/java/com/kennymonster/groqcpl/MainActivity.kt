@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         setContentView(web)
         server = LocalApiServer()
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-        web.loadUrl("http://127.0.0.1:10000/")
+        web.loadUrl("file:///android_asset/index.html")
     }
 
     override fun onDestroy() {
@@ -46,6 +46,27 @@ class MainActivity : Activity() {
         @JavascriptInterface fun getConfig(): String =
             JSONObject().put("endpoint", prefs.getString("endpoint", "") ?: "")
                 .put("model", prefs.getString("model", "") ?: "").toString()
+
+        @JavascriptInterface fun getConnectionStatus(): String {
+            return try {
+                val conn = (URL("http://127.0.0.1:8766/status").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 1200
+                    readTimeout = 1200
+                    requestMethod = "GET"
+                }
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val status = JSONObject(raw)
+                val hooked = status.optBoolean("active") &&
+                    status.optString("mode") == "Groq.cpl" &&
+                    status.optBoolean("groqCplConnected")
+                JSONObject().put("hookedUp", hooked).put(
+                    "message", if (hooked) "Hooked up to AI Cloud" else "Not hooked up to AI Cloud"
+                ).toString()
+            } catch (e: Exception) {
+                JSONObject().put("hookedUp", false).put("message", "AI Cloud not connected").toString()
+            }
+        }
 
         @JavascriptInterface fun saveConfig(endpoint: String, apiKey: String, model: String) {
             prefs.edit().putString("endpoint", endpoint.trim())
@@ -90,13 +111,6 @@ class MainActivity : Activity() {
 
     private inner class LocalApiServer : NanoHTTPD("127.0.0.1", 10000) {
         override fun serve(session: IHTTPSession): Response {
-            // The Android app is only the shell. The chat UI is served as a localhost website.
-            if (session.method == Method.GET && (session.uri == "/" || session.uri == "/index.html")) {
-                val html = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply {
-                    addHeader("Cache-Control", "no-store")
-                }
-            }
             if (session.method == Method.OPTIONS) {
                 return newFixedLengthResponse(Response.Status.OK, "text/plain", "").apply { addCorsHeaders(this) }
             }
