@@ -48,7 +48,11 @@ class MainActivity : Activity() {
         }
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         // This attached, invisible WebView is Groq.cpl's private browsing tool.
-        root.addView(privateBrowser, FrameLayout.LayoutParams(1, 1))
+        privateBrowser.translationX = -2000f
+        root.addView(privateBrowser, FrameLayout.LayoutParams(
+            (resources.displayMetrics.density * 360).toInt(),
+            (resources.displayMetrics.density * 640).toInt()
+        ))
         setContentView(root)
         server = LocalApiServer()
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
