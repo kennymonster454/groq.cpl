@@ -2,50 +2,64 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Groq.cpl</title>
+<title>Groq.cpl Shell</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui;background:#10131b;color:#f4f5f8}
-*{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100vh}
-header{padding:16px 18px;background:#191f2c;border-bottom:1px solid #30394b;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:20px;margin:0;color:#ffbd55}button{border:0;border-radius:10px;padding:10px 14px;background:#ffbd55;color:#171717;font-weight:700}
-#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:90%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
-.user{align-self:flex-end;background:#34415a}.ai{align-self:flex-start;background:#202938}
-footer{padding:12px;display:flex;gap:8px;background:#191f2c}textarea{flex:1;resize:none;min-height:46px;max-height:120px;border-radius:10px;border:1px solid #39465c;background:#101722;color:white;padding:12px;font:inherit}
-#settings{display:none;padding:14px;background:#202938;gap:8px;flex-direction:column}
-#settings input{padding:11px;border-radius:8px;border:1px solid #46536a;background:#101722;color:white}
-.small{font-size:12px;color:#aab4c5}
-</style></head>
+:root{color-scheme:dark;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#0b1020;color:#e8eefc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{padding:17px 18px;background:#151d31;border-bottom:1px solid #293650}
+h1{font-size:21px;margin:0;color:#ffbd55}#status{font-size:12px;color:#aab7ce;margin-top:7px}
+main{flex:1;padding:16px;overflow:auto}#output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:13px}
+.line{margin:0 0 13px}.prompt{color:#8cc8ff}.result{color:#e8eefc}.muted{color:#8b9ab4}
+footer{display:flex;gap:8px;padding:12px;background:#151d31;border-top:1px solid #293650}
+input{flex:1;min-width:0;background:#0b1020;color:#fff;border:1px solid #394966;border-radius:8px;padding:12px;font:inherit}
+button{border:0;border-radius:8px;background:#ffbd55;color:#171717;font-weight:800;padding:0 17px}
+</style>
+</head>
 <body>
-<header><div><h1>Groq.cpl</h1><div class="small">AI chat · local API :10000</div><div class="small" id="connectionStatus">Checking AI Cloud connection…</div></div><button onclick="toggleSettings()">Settings</button></header>
-<section id="settings">
-  <label>AI Cloud base URL (must expose an OpenAI-compatible /chat/completions route)</label>
-  <input id="endpoint" placeholder="https://your-ai-cloud.example/api">
-  <label>API key</label><input id="key" type="password" placeholder="API key">
-  <label>Model name</label><input id="model" placeholder="model-name">
-  <button onclick="saveSettings()">Save settings</button><div class="small" id="saveStatus"></div>
-</section>
-<main id="chat"><div class="msg ai">Welcome to Groq.cpl. Open Settings and enter your AI Cloud endpoint, API key, and model to begin.</div></main>
-<footer><textarea id="prompt" placeholder="Message Groq.cpl…" rows="1"></textarea><button onclick="send()">Send</button></footer>
+<header><h1>Groq.cpl shell</h1><div id="status">Checking AI Cloud connection…</div></header>
+<main><div id="output"><div class="line muted">Groq.cpl is the shell and private browser tool for AI Cloud.</div><div class="line muted">Type help to see commands. AI Cloud uses this app's private WebView when it needs to search or read a webpage.</div></div></main>
+<footer><input id="command" autocomplete="off" spellcheck="false" placeholder="groq.cpl> help"><button id="run">Run</button></footer>
 <script>
-const chat=document.getElementById('chat');
-const historyKey='groqcpl-history';
-function add(role,text){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight}
-function refreshConnectionStatus(){
+const output=document.getElementById('output');
+const command=document.getElementById('command');
+function print(text,kind='result'){const row=document.createElement('div');row.className='line '+kind;row.textContent=text;output.appendChild(row);output.parentElement.scrollTop=output.parentElement.scrollHeight}
+async function refresh(){
   try{
-    const status=JSON.parse(GroqCpl.getConnectionStatus());
-    const label=document.getElementById('connectionStatus');
-    label.textContent=status.message;
-    label.style.color=status.hookedUp?'#86efac':'#aab4c5';
-  }catch(_){
-    document.getElementById('connectionStatus').textContent='AI Cloud not connected';
+    const response=await fetch('http://127.0.0.1:8766/status');
+    const s=await response.json();
+    const connected=s.active&&s.mode==='Groq.cpl'&&s.groqCplConnected;
+    document.getElementById('status').textContent=connected?'● Hooked up to AI Cloud · private browser available':'○ Not hooked up to AI Cloud · select Groq.cpl mode in AI Cloud';
+    document.getElementById('status').style.color=connected?'#86efac':'#fbbf24';
+  }catch(_){document.getElementById('status').textContent='○ AI Cloud is not running';}
+}
+async function run(){
+  const raw=command.value.trim();if(!raw)return;command.value='';print('groq.cpl> '+raw,'prompt');
+  const lower=raw.toLowerCase();
+  if(lower==='help'){
+    print('Commands:\n  help                 Show this help\n  status               Check AI Cloud connection\n  browse <query>       Search the web in the private WebView\n  open <https-url>     Read a public webpage in the private WebView');
+  }else if(lower==='status'){
+    await refresh();print(document.getElementById('status').textContent);
+  }else if(lower.startsWith('browse ')){
+    await callBrowser({query:raw.slice(7).trim()});
+  }else if(lower.startsWith('open ')){
+    await callBrowser({url:raw.slice(5).trim()});
+  }else{
+    print('Unknown command. Type help.','muted');
   }
 }
-function toggleSettings(){const s=document.getElementById('settings');s.style.display=s.style.display==='flex'?'none':'flex'}
-function saveSettings(){GroqCpl.saveConfig(document.getElementById('endpoint').value,document.getElementById('key').value,document.getElementById('model').value);document.getElementById('saveStatus').textContent='Saved on this device.'}
-function send(){const box=document.getElementById('prompt'),text=box.value.trim();if(!text)return;box.value='';add('user',text);const id=String(Date.now())+Math.random().toString(16).slice(2);add('ai','Thinking…');window.pendingId=id;GroqCpl.chat(id,text);const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.push({role:'user',content:text});localStorage.setItem(historyKey,JSON.stringify(h))}
-window.receiveReply=(id,reply)=>{if(id!==window.pendingId)return;const nodes=chat.querySelectorAll('.msg.ai');const last=nodes[nodes.length-1];if(last)last.textContent=reply;const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.push({role:'assistant',content:reply});localStorage.setItem(historyKey,JSON.stringify(h))};
-(function restore(){try{const h=JSON.parse(localStorage.getItem(historyKey)||'[]');h.forEach(m=>add(m.role==='assistant'?'ai':'user',m.content))}catch(_){}})();
-document.getElementById('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-const cfg=JSON.parse(GroqCpl.getConfig());document.getElementById('endpoint').value=cfg.endpoint;document.getElementById('model').value=cfg.model;refreshConnectionStatus();setInterval(refreshConnectionStatus,4000);
-</script></body></html>
+async function callBrowser(args){
+  print('Opening the private WebView…','muted');
+  try{
+    const response=await fetch('http://127.0.0.1:10000/tools/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'groqcpl_browse',arguments:args})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Browser tool failed');
+    const text=(data.content||[]).map(x=>x.text||'').join('\n');
+    print(text||'No page text was returned.');
+  }catch(e){print('Error: '+(e.message||'Request failed'));}
+}
+document.getElementById('run').addEventListener('click',run);
+command.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+refresh();setInterval(refresh,3000);command.focus();
+</script>
+</body>
+</html>
