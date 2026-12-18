@@ -127,7 +127,7 @@ class MainActivity : Activity() {
                 conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val raw = stream.bufferedReader().use { it.readText() }
-                if (conn.responseCode !in 200..299) json(Response.Status.BAD_GATEWAY, JSONObject().put("error", raw))
+                if (conn.responseCode !in 200..299) json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", raw))
                 else json(Response.Status.OK, JSONObject(raw))
             } catch (e: Exception) {
                 json(Response.Status.BAD_REQUEST, JSONObject().put("error", e.message ?: "Request failed"))
