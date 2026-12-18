@@ -18,17 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
       - name: Build debug APK
-        run: |
-          chmod +x ./gradlew 2>/dev/null || true
-          if [ -f ./gradlew ]; then ./gradlew assembleDebug; else
-            echo "Gradle wrapper is not present. Use gradle installed on runner."
-            sudo apt-get update
-            sudo apt-get install -y gradle
-            gradle assembleDebug
-          fi
+        run: gradle assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
