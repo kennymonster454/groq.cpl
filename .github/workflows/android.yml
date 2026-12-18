@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -47,3 +47,10 @@ jobs:
           name: groq-cpl-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - name: Publish installable APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: groq-cpl-build-${{ github.run_number }}
+          name: Groq.cpl Android Build ${{ github.run_number }}
+          files: app/build/outputs/apk/release/*.apk
+          make_latest: false
